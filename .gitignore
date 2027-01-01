@@ -1,0 +1,17 @@
+# Extratos e planilhas com dados reais NUNCA devem ir para o repositório.
+# Só a versão anonimizada é liberada.
+*.pdf
+*.xls
+*.xlsx
+*.xlsm
+*.xlsb
+*.csv
+*.ofx
+extratos.txt
+!extrator-bancario.xlsm
+
+# Temporários do Office
+~$*
+
+# Relatório da faculdade: só publicar depois de revisado
+PEX_*
