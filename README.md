@@ -6,6 +6,14 @@ Planilha que lê o **extrato bancário em PDF** e o transforma em uma tabela do 
 
 > Todos os dados deste repositório são fictícios. Os prints dos modelos foram tarjados.
 
+## Por que existe
+
+Muitos clientes de escritórios de contabilidade não enviam o extrato em OFX, que o sistema contábil importa direto, e sim em PDF. Cada lançamento acabava digitado à mão, com risco de erro e retrabalho. Conversores on-line exigiriam enviar dados financeiros de clientes a terceiros.
+
+A planilha resolve isso dentro do próprio Excel, com processamento local. Nasceu como projeto de extensão do curso de Engenharia de Software, feito com a equipe de um escritório de contabilidade.
+
+**Resultado no estudo de caso:** um extrato real de 61 lançamentos foi extraído por completo, com diferença de R$ 0,00 na conferência de saldo. O tempo estimado caiu de cerca de 30 minutos de digitação para cerca de 1 minuto.
+
 ## Como usar
 
 1. Baixe o [`extrator-bancario.xlsm`](extrator-bancario.xlsm) e abra no Excel para Windows.
@@ -16,7 +24,7 @@ Planilha que lê o **extrato bancário em PDF** e o transforma em uma tabela do 
    - **Banco**: escolha o modelo na lista. A imagem abaixo do campo mostra como é aquele extrato, para você comparar com o seu.
    - **Saldo Inicial**: o saldo anterior que aparece no extrato
 4. Clique em **Atualizar**.
-5. Compare o **Saldo Final** calculado com o do PDF. Se bater, a extração está completa.
+5. Compare o **Saldo Final** calculado com o do PDF. Se não bater, confira se o modelo escolhido é o certo.
 
 **Requisitos:** Excel para Windows com o conector de PDF do Power Query (Microsoft 365 ou versão recente). O PDF precisa ter texto selecionável; extrato escaneado não funciona.
 
@@ -54,22 +62,24 @@ Os prints de referência estão em [`imagens/modelos`](imagens/modelos).
 
 ## Como funciona
 
-```mermaid
-flowchart LR
-    A[Pasta + nome do PDF] --> C[Caminho]
-    B[Banco escolhido] --> D[Banco]
-    C --> E{Tudo}
-    D --> E
-    E -->|chama a função do modelo| F[fnSicredi, fnItau, fnCaixa...]
-    F --> G[Tabela de lançamentos]
-    G --> H[Resumo financeiro]
-```
+![Fluxo de funcionamento](imagens/fluxo.png)
 
 - **`Caminho`** e **`Banco`** leem o que foi digitado na planilha.
 - **`Tudo`** escolhe a função do banco, chama com o caminho do PDF e descarta linhas com erro ou sem data.
 - **Cada `fn...`** trata um layout: lê o PDF com `Pdf.Tables`, acha as colunas de descrição e valor, junta descrições quebradas em várias linhas, remove as linhas de saldo e separa débito de crédito.
 - **`ImagemDinamica`** é um nome definido com `ÍNDICE` + `CORRESP` que troca o print conforme o banco.
 - O botão **Atualizar** executa `ActiveWorkbook.RefreshAll`.
+
+### Técnicas usadas no código M
+
+- **Localização dinâmica de colunas:** quando o histórico ou o valor muda de coluna entre páginas, a função varre os campos da linha com `Record.FieldNames` e `List.Select` até achar o certo.
+- **Tipagem como filtro:** cabeçalhos e rodapés não viram data, geram erro e saem com `Table.RemoveRowsWithErrors`.
+- **Históricos quebrados:** no Banco do Brasil, a tabela é mesclada com ela mesma deslocada em uma linha; na Stone, os fragmentos são agrupados com `Table.Group` e `Text.Combine`.
+- **Versão fixa do leitor de PDF:** `Implementation="1.3"` evita que uma atualização do Excel mude o resultado.
+
+### Conferência de saldo
+
+`Saldo Final = Saldo Inicial + soma da coluna Valor`. Se bater ao centavo com o PDF, é um forte sinal de que nenhum lançamento foi perdido, duplicado ou lido com sinal trocado. Compare também a quantidade de lançamentos, porque dois erros opostos de mesmo valor se anulam.
 
 ### Adicionar um banco
 
@@ -90,11 +100,18 @@ Os arquivos em `powerquery/` e `vba/` são cópias para leitura. O código que r
 
 ## Limitações conhecidas
 
-- **Débito e crédito não seguem a mesma convenção em todos os modelos.** Em *Sicredi*, *Itaú um mês* e *Itaú mais de um mês*, a entrada de dinheiro vai para **Débito** (visão contábil da empresa). Nos demais, vai para **Crédito** (visão do extrato). A coluna **Valor** é sempre positiva para entrada e negativa para saída, então o saldo final não é afetado.
+- **Débito e crédito não seguem a mesma convenção em todos os modelos.** Em *Sicredi*, *Itaú um mês* e *Itaú mais de um mês*, a entrada de dinheiro vai para **Débito** (ótica contábil da conta Banco da empresa). Nos demais, vai para **Crédito** (visão do extrato). A coluna **Valor** é sempre positiva para entrada e negativa para saída, então o saldo final não é afetado.
 - Em alguns modelos a coluna Débito vem com sinal negativo; em outros, positivo.
 - Se o banco mudar o layout do PDF, a função correspondente precisa ser ajustada.
-- Alguns modelos ainda não têm print de referência.
+- *Banco do Brasil aplicação* ainda não tem print de referência.
+- O modelo do Nubank ainda está em validação.
 - A macro `Gerar` (exporta para `extratos.txt`) não está ligada a nenhum botão e espera um layout de planilha diferente do atual.
+
+## Próximos passos
+
+- Identificar o banco automaticamente pelo conteúdo do PDF
+- Processar todos os extratos de uma pasta de uma vez
+- Gerar o arquivo de importação do sistema contábil
 
 ## Privacidade
 
